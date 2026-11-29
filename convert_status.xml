@@ -3,6 +3,10 @@
 <title>TC-JetBrainsMapleMono 轉換狀態</title>
 <description>每日檢查上游 Fusion-JetBrainsMapleMono 並自動轉換簡轉繁字型的執行紀錄</description>
 <link>https://github.com/bgtsai/TC-JetBrainsMapleMono</link>
+<item><title>🟢 05:05 2026.11.30｜上游無更新</title><description><![CDATA[【摘要】上游字型沒有更新<br>
+【release】上游沒有新 release<br>
+【commit】上游有新 commit（57ef4e8），但只是 README 的執行時間，字型檔沒變（最後更新 2026.11.25 18:28），不轉換<br>
+【目前版本】release 1.2304.79／commit dc4f9ee]]></description><pubDate>Sun, 29 Nov 2026 21:05:55 +0000</pubDate><guid isPermaLink="false">tc-jbmm-46310179005-1</guid></item>
 <item><title>🟢 04:41 2026.11.29｜上游無更新</title><description><![CDATA[【摘要】上游字型沒有更新<br>
 【release】上游沒有新 release<br>
 【commit】上游有新 commit（2705920），但只是 README 的執行時間，字型檔沒變（最後更新 2026.11.25 18:28），不轉換<br>
@@ -73,6 +77,4 @@
 【release】上游沒有新 release<br>
 【commit】上游有新 commit（083c15d），但只是 README 的執行時間，字型檔沒變（最後更新 2026.11.09 21:18），不轉換<br>
 【目前版本】release 1.2304.79／commit 3050b46]]></description><pubDate>Tue, 10 Nov 2026 20:10:02 +0000</pubDate><guid isPermaLink="false">tc-jbmm-42892506842-1</guid></item>
-<item><title>🔵 06:49 2026.11.10｜已轉換發布</title><description><![CDATA[【摘要】上游有新版，已轉換完成並發布<br>
-【commit】1e0ccb2 → 3050b46（16/16 已發布）]]></description><pubDate>Mon, 09 Nov 2026 23:01:36 +0000</pubDate><guid isPermaLink="false">tc-jbmm-42715335076-1</guid></item>
 </channel></rss>
