@@ -9,6 +9,7 @@
 - 偵測到更新 → 下載該版本全部 16 種組合（Nerd Font / CN Narrow / 連字 / Hinting 四個開關的排列組合）→ 用 [TCFontCreator](https://github.com/bgtsai/TCFontCreator) 逐字重執行兩階段簡轉繁處理（一簡多繁+臺灣詞彙動態匹配，再補充字型本身簡繁異體）→ 全部組合齊全後發布
 - 正式 release 觸發的版本發布在 [`latest`](https://github.com/bgtsai/TC-JetBrainsMapleMono/releases/tag/latest) tag，commit 觸發（尚未出正式 release 的開發版）發布在 [`pre`](https://github.com/bgtsai/TC-JetBrainsMapleMono/releases/tag/pre) tag
 - 每次轉換都會自動抓 [TCFontCreator 作者維護的保留字清單](https://github.com/bgtsai/TCFontCreator/blob/main/main/datas/UsedChar_Author.txt)最新版，清單上的字一定會保留；抓不到清單時這次轉換會直接失敗，不會用舊清單產出字型
+- 發布前會檢查每一個字型檔：跟確定正常的正式版比，常用字有沒有變少、有沒有字變成空白、詞語替換對不對（例如「界面」要變成「介面」）；沒過就不發布，保留上一版，並在狀態 RSS 寫出原因
 - 具備斷點續傳機制：處理中斷或失敗時，下次執行只會重跑尚未完成的組合，不會整批重來
 - 除了中文常用字、日文假名/常用漢字/人名用漢字、韓文常用音節，字型的一簡多繁處理也涵蓋拉丁文擴充、希臘文、西里爾文、音標（重音 ˈ ˌ、長音 ː、國際音標與擴充、聲調記號）與一般符號類（標點、箭頭、數學符號、製表符等），這些字元轉換後不會被誤刪；由零件拼成的字（例如 ˈ、ǒ），零件也會一起保留
 - 轉換過程不會把彎引號（`''`、`""`）替換成中文直角引號（`「」`、`『』`）——查證確認這種替換並非源自 [OpenCC](https://github.com/BYVoid/OpenCC) 官方詞庫，是上游工具額外加入的客製規則，已在 [TCFontCreator](https://github.com/bgtsai/TCFontCreator) 移除，引號符號本身維持原樣

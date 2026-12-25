@@ -400,6 +400,16 @@ jobs:
 
             rm -f "$stage1"
           done
+      - name: 檢查常用字、空白字、詞語替換（沒過就不上傳，16 個不齊就不會發布，原本發布的保留）
+        if: steps.skip_check.outputs.skip == 'false'
+        timeout-minutes: 10
+        run: |
+          for i in 1 2 3; do
+            pip install -q fonttools==4.67.0 uharfbuzz==0.57.0 && break
+            [ "$i" -eq 3 ] && { echo "::error::安裝檢查用的套件失敗（重試 3 次）"; exit 1; }
+            sleep 5
+          done
+          python3 converter/check_font.py output_fonts/*.ttf
       - name: 打包並上傳到暫存版本
         if: steps.skip_check.outputs.skip == 'false'
         timeout-minutes: 5
@@ -660,6 +670,16 @@ jobs:
 
             rm -f "$stage1"
           done
+      - name: 檢查常用字、空白字、詞語替換（沒過就不上傳，16 個不齊就不會發布，原本發布的保留）
+        if: steps.skip_check.outputs.skip == 'false'
+        timeout-minutes: 10
+        run: |
+          for i in 1 2 3; do
+            pip install -q fonttools==4.67.0 uharfbuzz==0.57.0 && break
+            [ "$i" -eq 3 ] && { echo "::error::安裝檢查用的套件失敗（重試 3 次）"; exit 1; }
+            sleep 5
+          done
+          python3 converter/check_font.py output_fonts/*.ttf
       - name: 打包並上傳到暫存版本
         if: steps.skip_check.outputs.skip == 'false'
         timeout-minutes: 5
@@ -858,6 +878,13 @@ jobs:
           for id in $(echo "$JOBS" | jq -r '.jobs[]? | select(.name|startswith("check-")) | .id'); do
             QUERY_FAIL="$QUERY_FAIL$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '[.[] | select(.message|test("失敗")) | .message] | join(" / ")' 2>/dev/null)"
           done
+          # 字型檢查沒過的原因：16 個組合通常一樣，每條線寫一個就好
+          font_wrong() {  # $1=job 名稱開頭
+            for id in $(echo "$JOBS" | jq -r --arg p "$1" '.jobs[]? | select((.name|startswith($p)) and .conclusion=="failure") | .id'); do
+              local m; m=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '[.[] | select(.message|startswith("字型檢查沒過")) | .message][0] // empty' 2>/dev/null)
+              [ -n "$m" ] && { echo "$m"; return; }
+            done
+          }
           ALL="0000 0001 0010 0011 0100 0101 0110 0111 1000 1001 1010 1011 1100 1101 1110 1111"
 
           RED=0; BLUE=0; LINES=""
@@ -876,6 +903,8 @@ jobs:
               local n missing=""; n=$(echo "$have" | grep -c . || true)
               for c in $ALL; do echo "$have" | grep -qx "$c" || missing="$missing$c、"; done
               LINES="${LINES}【${name}】${old} → ${tgt}"$'\n'"【完成】${n}/16"$'\n'"【失敗組合】${missing%、}"$'\n'
+              local why; why=$(font_wrong "convert-${st}" || true)
+              if [ -n "$why" ]; then LINES="${LINES}【原因】${why}"$'\n'"【目前發布的】沒有動，還是上一版"$'\n'; fi
             fi
           }
           line release "$R_CHECK" "$R_UPDATED" "$R_TARGET" release staging-release
