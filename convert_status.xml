@@ -3,6 +3,14 @@
 <title>TC-JetBrainsMapleMono 轉換狀態</title>
 <description>每日檢查上游 Fusion-JetBrainsMapleMono 並自動轉換簡轉繁字型的執行紀錄</description>
 <link>https://github.com/bgtsai/TC-JetBrainsMapleMono</link>
+<item><title>🔴 13:41 2026.12.25｜轉換失敗</title><description><![CDATA[【摘要】有項目未完成，下次執行會接續處理缺少的部分<br>
+【release】1.2304.79 → 1.2304.79（16/16 已發布）<br>
+【commit】641206f → 641206f<br>
+【完成】0/16<br>
+【失敗組合】0000、0001、0010、0011、0100、0101、0110、0111、1000、1001、1010、1011、1100、1101、1110、1111<br>
+【原因】字型檢查沒過 TC_JBMM_1010_Medium.ttf：少了 199 個字：­ʰ‧☰ㄮㄯ一乙亀二人兀入八凵刀力匕匚十又口囗土士夕大女子寸小尢屮山工己巳巾廾弋…等 199 個；不同的字畫成一樣：丝么几卜卤厂尸屍干幹幺幾广廠廣斗欠穀糸缶缺罐艸草荳蔔虫蟲裏谷豆里闘面鬥鹵麪黑黒；「东西」沒有變成「東西」<br>
+【目前發布的】沒有動，還是上一版<br>
+【執行紀錄】https://github.com/bgtsai/TC-JetBrainsMapleMono/actions/runs/51733755164]]></description><pubDate>Fri, 25 Dec 2026 06:05:06 +0000</pubDate><guid isPermaLink="false">tc-jbmm-51733755164-1</guid></item>
 <item><title>🔵 11:47 2026.12.25｜已轉換發布</title><description><![CDATA[【摘要】上游有新版，已轉換完成並發布<br>
 【release】1.2304.79 → 1.2304.79（16/16 已發布）<br>
 【commit】641206f → 641206f（16/16 已發布）]]></description><pubDate>Fri, 25 Dec 2026 04:06:52 +0000</pubDate><guid isPermaLink="false">tc-jbmm-51719526826-1</guid></item>
@@ -64,6 +72,4 @@
 【release】上游沒有新 release<br>
 【commit】上游有新 commit（f8c9dbf），但只是 README 的執行時間，字型檔沒變（最後更新 2026.12.07 02:56），不轉換<br>
 【目前版本】release 1.2304.79／commit eb6acaf]]></description><pubDate>Tue, 08 Dec 2026 02:44:23 +0000</pubDate><guid isPermaLink="false">tc-jbmm-47973206010-1</guid></item>
-<item><title>🔵 05:01 2026.12.07｜已轉換發布</title><description><![CDATA[【摘要】上游有新版，已轉換完成並發布<br>
-【commit】dc4f9ee → eb6acaf（16/16 已發布）]]></description><pubDate>Sun, 06 Dec 2026 21:12:28 +0000</pubDate><guid isPermaLink="false">tc-jbmm-47701287339-1</guid></item>
 </channel></rss>
