@@ -35,13 +35,14 @@ def removeglyhps(font, sp=False):
 		s = set(chain(
 			range(0x0000, 0x0530),
 			range(0x1100, 0x1200),
-			range(0x1E00, 0x1F00),
+			range(0x1D00, 0x2000),  # 音標擴充、拉丁文擴充、希臘文擴充
 			range(0x2000, 0x2C00),
 			range(0x3000, 0x301D),
 			range(0x3040, 0x30FF),
 			range(0x3100, 0x3130),
 			range(0x3130, 0x3190),
 			range(0x31A0, 0x31E3),
+			range(0xA700, 0xA720),  # 聲調記號
 			range(0xFE10, 0xFE20),
 			range(0xFE30, 0xFE50),
 			range(0xFF01, 0xFF66)
@@ -108,6 +109,13 @@ def removeglyhps(font, sp=False):
 						for ls in subtable['match']:
 							for l1 in ls:
 								usedg.update(set(l1))
+	# 有些字是借別的字形拼成的（JetBrains Mono 的重音 ˈ ˌ 借了一個沒有編碼的零件）：零件也要留，不然字還在、畫出來是空的
+	parts=[g for g in usedg if g in font['glyf']]
+	while parts:
+		for reference in font['glyf'][parts.pop()].get('references', []):
+			if reference['glyph'] not in usedg:
+				usedg.add(reference['glyph'])
+				parts.append(reference['glyph'])
 	unusegl=set()
 	unusegl.update(set(font['glyph_order']))
 	notg={'.notdef', '.null', 'nonmarkingreturn', 'NULL', 'NUL'}
