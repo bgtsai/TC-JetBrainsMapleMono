@@ -29,6 +29,8 @@ jobs:
     outputs:
       updated: ${{ steps.chk.outputs.updated }}
       target: ${{ steps.chk.outputs.target }}
+      fp: ${{ steps.chk.outputs.fp }}
+      note: ${{ steps.chk.outputs.note }}
     steps:
       - uses: actions/checkout@v4
       - name: 同步至最新 main（同一次 run 內，checkout 預設仍是觸發當下的舊快照，不會反映其他 job 中途推送的 commit）
@@ -48,10 +50,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          fp_retry() {  # 上游某次發布的指紋；查不到印空字串
+            local delays=(5 15 30 60) i fp
+            for i in 1 2 3 4 5; do
+              if fp=$(bash .github/scripts/upstream_fp.sh "$1"); then echo "$fp"; return 0; fi
+              [ "$i" -lt 5 ] && sleep "${delays[$((i-1))]}"
+            done
+            return 0
+          }
           IN_PROGRESS=$(cat .state/in_progress_release.txt 2>/dev/null || echo "")
           FORCE="${{ github.event_name == 'workflow_dispatch' && inputs.force == true }}"
           if [ -n "$IN_PROGRESS" ]; then
             echo "接續處理上次未完成的版本：$IN_PROGRESS"
+            echo "fp=$(fp_retry "$IN_PROGRESS")" >> "$GITHUB_OUTPUT"
             echo "target=$IN_PROGRESS" >> "$GITHUB_OUTPUT"
             echo "updated=true" >> "$GITHUB_OUTPUT"
           elif [ "$FORCE" == "true" ]; then
@@ -69,6 +80,9 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git add .state/in_progress_release.txt
+            # 會用強制模式，多半是改了轉換或檢查：之前記成有問題的正式版，讓下次排程重新試
+            git rm -q -f --ignore-unmatch .state/bad_release.txt
+            echo "fp=$(fp_retry "$LATEST")" >> "$GITHUB_OUTPUT"
             git commit -m "強制模式鎖定處理版本：$LATEST"
             for i in 1 2 3 4 5; do
               git pull --rebase origin main -q && git push origin main && break
@@ -88,7 +102,23 @@ jobs:
               exit 0
             fi
             RECORDED=$(cat .state/last_release.txt 2>/dev/null || echo "")
+            FP=""
             if [ "$LATEST" != "$RECORDED" ]; then
+              FP=$(fp_retry "$LATEST")
+              if [ -z "$FP" ]; then
+                echo "::warning::查詢上游 $LATEST 字型檔指紋失敗（重試 5 次），本次跳過，等下次排程重試"
+                echo "target=" >> "$GITHUB_OUTPUT"
+                echo "updated=false" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "fp=$FP" >> "$GITHUB_OUTPUT"
+            fi
+            if [ "$LATEST" != "$RECORDED" ] && [ "$FP" = "$(head -1 .state/bad_release.txt 2>/dev/null)" ]; then
+              echo "這份上游檔案已經確定有問題，直接跳過：$FP"
+              echo "note=bad" >> "$GITHUB_OUTPUT"
+              echo "target=" >> "$GITHUB_OUTPUT"
+              echo "updated=false" >> "$GITHUB_OUTPUT"
+            elif [ "$LATEST" != "$RECORDED" ]; then
               echo "偵測到新版本：$LATEST（上次記錄：$RECORDED），鎖定處理"
               mkdir -p .state
               echo "$LATEST" > .state/in_progress_release.txt
@@ -139,6 +169,7 @@ jobs:
     outputs:
       updated: ${{ steps.chk.outputs.updated }}
       target: ${{ steps.chk.outputs.target }}
+      fp: ${{ steps.chk.outputs.fp }}
       note: ${{ steps.chk.outputs.note }}
       latest: ${{ steps.chk.outputs.latest }}
       fpdate: ${{ steps.chk.outputs.fpdate }}
@@ -161,16 +192,19 @@ jobs:
         run: |
           IN_PROGRESS=$(cat .state/in_progress_commit.txt 2>/dev/null || echo "")
           # 上游 bot 每次執行都會 commit「Update Run Time」（只改 README 的時間），字型不一定有變。
-          # 所以 commit 線改看上游 pre 字型檔本身的指紋（ETag｜Last-Modified｜大小），有變才轉換。
-          # 用 HEAD 請求下載網址，不走 API，不吃額度。
-          pre_fp() {
-            timeout 30 curl -sSIL --max-time 30 "https://github.com/${UPSTREAM_REPO}/releases/download/pre/JetBrainsMapleMono-XX-XX-XX-XX.zip" \
-              | tr -d '\r' \
-              | awk -F': ' 'tolower($1)=="etag"{e=$2} tolower($1)=="last-modified"{m=$2} tolower($1)=="content-length"{l=$2} END{if(e!="")print e"|"m"|"l}'
+          # 所以 commit 線改看上游 pre 字型檔本身的指紋（見 upstream_fp.sh），有變才轉換。
+          fp_retry() {  # 上游某次發布的指紋；查不到印空字串
+            local delays=(5 15 30 60) i fp
+            for i in 1 2 3 4 5; do
+              if fp=$(bash .github/scripts/upstream_fp.sh "$1"); then echo "$fp"; return 0; fi
+              [ "$i" -lt 5 ] && sleep "${delays[$((i-1))]}"
+            done
+            return 0
           }
           FORCE="${{ github.event_name == 'workflow_dispatch' && inputs.force == true }}"
           if [ -n "$IN_PROGRESS" ]; then
             echo "接續處理上次未完成的 commit：$IN_PROGRESS"
+            echo "fp=$(fp_retry pre)" >> "$GITHUB_OUTPUT"
             echo "target=$IN_PROGRESS" >> "$GITHUB_OUTPUT"
             echo "updated=true" >> "$GITHUB_OUTPUT"
           elif [ "$FORCE" == "true" ]; then
@@ -188,6 +222,10 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git add .state/in_progress_commit.txt
+            # 開發版永遠下載當下的檔案，所以記當下的指紋；之前記成有問題的也照樣重做
+            FP=$(fp_retry pre)
+            echo "fp=$FP" >> "$GITHUB_OUTPUT"
+            if [ -n "$FP" ]; then echo "$FP" > .state/in_progress_pre_asset.txt; git add .state/in_progress_pre_asset.txt; fi
             git commit -m "強制模式鎖定處理 commit：$LATEST"
             for i in 1 2 3 4 5; do
               git pull --rebase origin main -q && git push origin main && break
@@ -210,15 +248,7 @@ jobs:
               echo "updated=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            FP=""
-            delays=(5 15 30 60)
-            for i in 1 2 3 4 5; do
-              FP=$(pre_fp)
-              if [ -n "$FP" ]; then break; fi
-              [ "$i" -eq 5 ] && break
-              echo "查詢上游 pre 字型檔指紋第 ${i} 次失敗，${delays[$((i-1))]} 秒後重試..."
-              sleep "${delays[$((i-1))]}"
-            done
+            FP=$(fp_retry pre)
             if [ -z "$FP" ]; then
               echo "::warning::查詢上游 pre 字型檔指紋失敗（重試 5 次），本次跳過，等下次排程重試"
               echo "target=" >> "$GITHUB_OUTPUT"
@@ -226,14 +256,20 @@ jobs:
               exit 0
             fi
             RECORDED=$(cat .state/last_commit.txt 2>/dev/null || echo "")
+            echo "fp=$FP" >> "$GITHUB_OUTPUT"
             RECORDED_FP=$(cat .state/last_pre_asset.txt 2>/dev/null || echo "")
             echo "上游最新 commit：$LATEST（上次記錄：$RECORDED）"
             echo "上游 pre 字型檔指紋：$FP（上次記錄：${RECORDED_FP:-無}）"
             # 給 RSS 用：上游最新 commit 與字型檔最後修改時間（台北時間）
             echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
-            FPDATE=$(TZ=Asia/Taipei date -d "$(echo "$FP" | cut -d'|' -f2)" +'%Y.%m.%d %H:%M' 2>/dev/null || echo "")
+            FPDATE=$(TZ=Asia/Taipei date -d "$(echo "$FP" | cut -d'|' -f3)" +'%Y.%m.%d %H:%M' 2>/dev/null || echo "")
             echo "fpdate=$FPDATE" >> "$GITHUB_OUTPUT"
-            if [ -z "$RECORDED_FP" ]; then
+            if [ "$FP" = "$(head -1 .state/bad_commit.txt 2>/dev/null)" ]; then
+              echo "這份上游檔案已經確定有問題，直接跳過：$FP"
+              echo "note=bad" >> "$GITHUB_OUTPUT"
+              echo "target=" >> "$GITHUB_OUTPUT"
+              echo "updated=false" >> "$GITHUB_OUTPUT"
+            elif [ -z "$RECORDED_FP" ]; then
               # 第一次啟用指紋判斷：目前發佈的 pre 就是用這份上游字型轉的，只記錄、不重轉
               echo "首次記錄上游 pre 字型檔指紋，不重新轉換"
               echo "note=bootstrap" >> "$GITHUB_OUTPUT"
@@ -296,9 +332,20 @@ jobs:
             sleep "${delays[$((i-1))]}"
           done
 
+  # ── release 線：先試轉一個字重，沒過就不用動 16 台機器 ──
+  try-release:
+    needs: check-release
+    if: needs.check-release.outputs.updated == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 試轉一個字重並檢查
+        run: bash .github/scripts/try_font.sh "${{ needs.check-release.outputs.target }}"
+
   # ── release 線：16 組合並行，各自檢查暫存 tag 是否已完成、跳過已做過的 ──
   convert-release:
-    needs: check-release
+    needs: [check-release, try-release]
     if: needs.check-release.outputs.updated == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -431,10 +478,16 @@ jobs:
 
   # ── release 線：16 個組合齊全後，搬移到正式 latest tag ──
   finalize-release:
-    needs: [check-release, convert-release]
+    needs: [check-release, try-release, convert-release]
     if: always() && needs.check-release.outputs.updated == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+      checks: read
+    outputs:
+      bad: ${{ steps.bad.outputs.bad }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       STAGING_TAG: staging-release-${{ needs.check-release.outputs.target }}
@@ -466,6 +519,17 @@ jobs:
           N=${N:-0}
           echo "目前暫存版本已有 $N / 16 個組合"
           echo "n=$N" >> "$GITHUB_OUTPUT"
+      - name: 字型本身有問題就記下來，之後同一份直接跳過（網路、逾時造成的失敗不算，照舊下次重試）
+        id: bad
+        if: steps.count.outputs.n != '16'
+        env:
+          FP: ${{ needs.check-release.outputs.fp }}
+        run: |
+          WHY=$(bash .github/scripts/font_wrong.sh release)
+          if [ -z "$WHY" ]; then echo "不是字型的問題，保留鎖定"; exit 0; fi
+          if [ -z "$FP" ]; then echo "::warning::沒有這次的上游指紋，無法記錄，下次再試"; exit 0; fi
+          bash .github/scripts/mark_bad.sh release "$FP" "$WHY"
+          echo "bad=true" >> "$GITHUB_OUTPUT"
       - name: 齊全，下載暫存資產（逐項處理，各自獨立timeout+重試）
         if: steps.count.outputs.n == '16'
         run: |
@@ -538,8 +602,8 @@ jobs:
               sleep "$d"
             done
           done
-      - name: 齊全，清理暫存 tag（失敗不影響整體結果）
-        if: steps.count.outputs.n == '16'
+      - name: 齊全或字型有問題，清理暫存 tag（失敗不影響整體結果）
+        if: steps.count.outputs.n == '16' || steps.bad.outputs.bad == 'true'
         continue-on-error: true
         run: |
           gh release delete "$STAGING_TAG" --repo "$THIS_REPO" --yes --cleanup-tag || true
@@ -556,7 +620,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add .state/last_release.txt
-          git rm -q -f --ignore-unmatch .state/in_progress_release.txt
+          git rm -q -f --ignore-unmatch .state/in_progress_release.txt .state/bad_release.txt
           git commit -m "完成版本：${{ needs.check-release.outputs.target }}，發布至 latest"
           for i in 1 2 3 4 5; do
             git pull --rebase origin main -q && git push origin main && break
@@ -564,12 +628,23 @@ jobs:
             sleep $((RANDOM % 5 + 1))
           done
       - name: 尚未齊全，本次不搬移
-        if: steps.count.outputs.n != '16'
+        if: steps.count.outputs.n != '16' && steps.bad.outputs.bad != 'true'
         run: echo "本次還有組合未完成，狀態保留，下次排程會自動只重跑缺少的部分"
+
+  # ── commit 線：先試轉一個字重，沒過就不用動 16 台機器 ──
+  try-commit:
+    needs: check-commit
+    if: needs.check-commit.outputs.updated == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 試轉一個字重並檢查
+        run: bash .github/scripts/try_font.sh "pre"
 
   # ── commit 線：邏輯與 release 線相同 ──
   convert-commit:
-    needs: check-commit
+    needs: [check-commit, try-commit]
     if: needs.check-commit.outputs.updated == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -700,10 +775,16 @@ jobs:
           done
 
   finalize-commit:
-    needs: [check-commit, convert-commit]
+    needs: [check-commit, try-commit, convert-commit]
     if: always() && needs.check-commit.outputs.updated == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+      checks: read
+    outputs:
+      bad: ${{ steps.bad.outputs.bad }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       STAGING_TAG: staging-commit-${{ needs.check-commit.outputs.target }}
@@ -734,6 +815,17 @@ jobs:
           done
           N=${N:-0}
           echo "n=$N" >> "$GITHUB_OUTPUT"
+      - name: 字型本身有問題就記下來，之後同一份直接跳過（網路、逾時造成的失敗不算，照舊下次重試）
+        id: bad
+        if: steps.count.outputs.n != '16'
+        env:
+          FP: ${{ needs.check-commit.outputs.fp }}
+        run: |
+          WHY=$(bash .github/scripts/font_wrong.sh commit)
+          if [ -z "$WHY" ]; then echo "不是字型的問題，保留鎖定"; exit 0; fi
+          if [ -z "$FP" ]; then echo "::warning::沒有這次的上游指紋，無法記錄，下次再試"; exit 0; fi
+          bash .github/scripts/mark_bad.sh commit "$FP" "$WHY"
+          echo "bad=true" >> "$GITHUB_OUTPUT"
       - name: 齊全，下載暫存資產（逐項處理，各自獨立timeout+重試）
         if: steps.count.outputs.n == '16'
         run: |
@@ -806,8 +898,8 @@ jobs:
               sleep "$d"
             done
           done
-      - name: 齊全，清理暫存 tag（失敗不影響整體結果）
-        if: steps.count.outputs.n == '16'
+      - name: 齊全或字型有問題，清理暫存 tag（失敗不影響整體結果）
+        if: steps.count.outputs.n == '16' || steps.bad.outputs.bad == 'true'
         continue-on-error: true
         run: |
           gh release delete "$STAGING_TAG" --repo "$THIS_REPO" --yes --cleanup-tag || true
@@ -829,7 +921,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add .state/last_commit.txt
           if [ -f .state/last_pre_asset.txt ]; then git add .state/last_pre_asset.txt; fi
-          git rm -q -f --ignore-unmatch .state/in_progress_commit.txt .state/in_progress_pre_asset.txt
+          git rm -q -f --ignore-unmatch .state/in_progress_commit.txt .state/in_progress_pre_asset.txt .state/bad_commit.txt
           git commit -m "完成 commit：${{ needs.check-commit.outputs.target }}，發布至 pre"
           for i in 1 2 3 4 5; do
             git pull --rebase origin main -q && git push origin main && break
@@ -837,12 +929,12 @@ jobs:
             sleep $((RANDOM % 5 + 1))
           done
       - name: 尚未齊全，本次不搬移
-        if: steps.count.outputs.n != '16'
+        if: steps.count.outputs.n != '16' && steps.bad.outputs.bad != 'true'
         run: echo "本次還有組合未完成，狀態保留，下次排程會自動只重跑缺少的部分"
 
   # ── 每次執行都寫一則狀態 RSS（convert_status.xml），格式比照 browser-tools/route-rain ──
   report:
-    needs: [check-release, check-commit, convert-release, convert-commit, finalize-release, finalize-commit]
+    needs: [check-release, check-commit, try-release, try-commit, convert-release, convert-commit, finalize-release, finalize-commit]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -859,6 +951,9 @@ jobs:
           R_CHECK: ${{ needs.check-release.result }}
           R_UPDATED: ${{ needs.check-release.outputs.updated }}
           R_TARGET: ${{ needs.check-release.outputs.target }}
+          R_NOTE: ${{ needs.check-release.outputs.note }}
+          R_BAD: ${{ needs.finalize-release.outputs.bad }}
+          C_BAD: ${{ needs.finalize-commit.outputs.bad }}
           C_CHECK: ${{ needs.check-commit.result }}
           C_UPDATED: ${{ needs.check-commit.outputs.updated }}
           C_TARGET: ${{ needs.check-commit.outputs.target }}
@@ -878,45 +973,50 @@ jobs:
           for id in $(echo "$JOBS" | jq -r '.jobs[]? | select(.name|startswith("check-")) | .id'); do
             QUERY_FAIL="$QUERY_FAIL$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '[.[] | select(.message|test("失敗")) | .message] | join(" / ")' 2>/dev/null)"
           done
-          # 字型檢查沒過的原因：16 個組合通常一樣，每條線寫一個就好
-          font_wrong() {  # $1=job 名稱開頭
-            for id in $(echo "$JOBS" | jq -r --arg p "$1" '.jobs[]? | select((.name|startswith($p)) and .conclusion=="failure") | .id'); do
-              local m; m=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '[.[] | select(.message|startswith("字型檢查沒過")) | .message][0] // empty' 2>/dev/null)
-              [ -n "$m" ] && { echo "$m"; return; }
-            done
-          }
           ALL="0000 0001 0010 0011 0100 0101 0110 0111 1000 1001 1010 1011 1100 1101 1110 1111"
 
-          RED=0; BLUE=0; LINES=""
+          RED=0; BLUE=0; RETRY=0; YELLOW=0; LINES=""
           # 每條線（release / commit）判斷：沒更新、已完成、未完成
-          line() {  # $1=名稱 $2=check 結果 $3=updated $4=target $5=state 檔名前綴 $6=暫存 tag 前綴
-            local name=$1 chk=$2 upd=$3 tgt=$4 st=$5 tag=$6
+          line() {  # $1=名稱 $2=check 結果 $3=updated $4=target $5=state 檔名前綴 $6=暫存 tag 前綴 $7=check 的 note $8=這次才發現字型有問題
+            local name=$1 chk=$2 upd=$3 tgt=$4 st=$5 tag=$6 note=$7 bad=$8
             local old; old=$(git show "${{ github.sha }}:.state/last_${st}.txt" 2>/dev/null || echo "?")
-            if [ "$chk" != "success" ]; then RED=1; LINES="${LINES}【${name}】檢查失敗"$'\n'; return; fi
+            if [ "$chk" != "success" ]; then RED=1; RETRY=1; LINES="${LINES}【${name}】檢查失敗"$'\n'; return; fi
+            local known; known=$(sed -n 2p ".state/bad_${st}.txt" 2>/dev/null || true)
+            if [ "$note" = "bad" ]; then
+              YELLOW=1; LINES="${LINES}【${name}】上游這份字型有問題，已跳過，沒有重試；等上游換新檔才會再處理"$'\n'"【原因】${known}"$'\n'"【目前發布的】沒有動，還是上一版"$'\n'; return
+            fi
+            if [ "$bad" = "true" ]; then
+              RED=1; LINES="${LINES}【${name}】${old} → ${tgt}：上游這份字型有問題，已記下，之後同一份直接跳過"$'\n'"【原因】${known}"$'\n'"【目前發布的】沒有動，還是上一版"$'\n'; return
+            fi
             [ "$upd" = "true" ] || return 0
             local inprog last; inprog=$(cat ".state/in_progress_${st}.txt" 2>/dev/null || true); last=$(cat ".state/last_${st}.txt" 2>/dev/null || true)
             if [ -z "$inprog" ] && [ "$last" = "$tgt" ]; then
               BLUE=1; LINES="${LINES}【${name}】${old} → ${tgt}（16/16 已發布）"$'\n'
             else
-              RED=1
+              RED=1; RETRY=1
               local have; have=$(gh release view "${tag}-${tgt}" --repo "$REPO" --json assets --jq '.assets[].name' 2>/dev/null | sed -nE 's/^TC-JBMM-([01]{4})\.zip$/\1/p')
               local n missing=""; n=$(echo "$have" | grep -c . || true)
               for c in $ALL; do echo "$have" | grep -qx "$c" || missing="$missing$c、"; done
               LINES="${LINES}【${name}】${old} → ${tgt}"$'\n'"【完成】${n}/16"$'\n'"【失敗組合】${missing%、}"$'\n'
-              local why; why=$(font_wrong "convert-${st}" || true)
+              local why; why=$(bash .github/scripts/font_wrong.sh "$st" || true)
               if [ -n "$why" ]; then LINES="${LINES}【原因】${why}"$'\n'"【目前發布的】沒有動，還是上一版"$'\n'; fi
             fi
           }
-          line release "$R_CHECK" "$R_UPDATED" "$R_TARGET" release staging-release
-          line commit "$C_CHECK" "$C_UPDATED" "$C_TARGET" commit staging-commit
-          [ -n "$QUERY_FAIL" ] && { RED=1; LINES="${LINES}【查詢上游】${QUERY_FAIL}"$'\n'; }
+          line release "$R_CHECK" "$R_UPDATED" "$R_TARGET" release staging-release "$R_NOTE" "$R_BAD"
+          line commit "$C_CHECK" "$C_UPDATED" "$C_TARGET" commit staging-commit "$C_NOTE" "$C_BAD"
+          [ -n "$QUERY_FAIL" ] && { RED=1; RETRY=1; LINES="${LINES}【查詢上游】${QUERY_FAIL}"$'\n'; }
 
           if [ "$RED" = 1 ]; then
             TITLE="🔴 ${T_HM} ${T_DATE}｜轉換失敗"
-            DESC="【摘要】有項目未完成，下次執行會接續處理缺少的部分"$'\n'"${LINES}【執行紀錄】${RUN_URL}"
+            SUM="上游這份字型有問題，之後會跳過，等上游換新檔"
+            [ "$RETRY" = 1 ] && SUM="有項目未完成，下次執行會接續處理缺少的部分"
+            DESC="【摘要】${SUM}"$'\n'"${LINES}【執行紀錄】${RUN_URL}"
           elif [ "$BLUE" = 1 ]; then
             TITLE="🔵 ${T_HM} ${T_DATE}｜已轉換發布"
             DESC="【摘要】上游有新版，已轉換完成並發布"$'\n'"${LINES%$'\n'}"
+          elif [ "$YELLOW" = 1 ]; then
+            TITLE="🟡 ${T_HM} ${T_DATE}｜上游字型有問題，已跳過"
+            DESC="【摘要】跟上次是同一份有問題的檔案，沒有重新轉換"$'\n'"${LINES%$'\n'}"
           else
             TITLE="🟢 ${T_HM} ${T_DATE}｜上游無更新"
             # commit 線分三種：真的沒新 commit／有新 commit 但只是上游 README 的執行時間心跳／首次記錄字型檔狀態

@@ -20,7 +20,7 @@
 
 https://raw.githubusercontent.com/bgtsai/TC-JetBrainsMapleMono/main/convert_status.xml
 
-🟢 上游無更新 · 🔵 已轉換發布 · 🔴 轉換失敗（下次執行會接續處理缺少的組合）。
+🟢 上游無更新 · 🔵 已轉換發布 · 🟡 上游這份字型有問題，已跳過（等上游換新檔）· 🔴 轉換失敗（網路等問題下次會接續處理；字型本身有問題則記下來，之後跳過）。
 
 ## 下載使用
 
