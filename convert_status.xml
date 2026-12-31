@@ -3,6 +3,14 @@
 <title>TC-JetBrainsMapleMono 轉換狀態</title>
 <description>每日檢查上游 Fusion-JetBrainsMapleMono 並自動轉換簡轉繁字型的執行紀錄</description>
 <link>https://github.com/bgtsai/TC-JetBrainsMapleMono</link>
+<item><title>🔴 13:05 2026.12.31｜轉換失敗</title><description><![CDATA[【摘要】上游這份字型有問題，之後會跳過，等上游換新檔<br>
+【release】1.2304.79 → 1.2304.80：上游這份字型有問題，已記下，之後同一份直接跳過<br>
+【原因】2026.12.31 13:06 發現：字型檢查沒過 TRY_Regular.ttf：少了 198 個字：ʰ‧☰ㄮㄯ一乙亀二人兀入八凵刀力匕匚十又口囗土士夕大女子寸小尢屮山工己巳巾廾弋弓…等 198 個；不同的字畫成一樣：丝么几卜卤厂尸屍干幹幺幾广廠廣斗欠穀糸缶缺罐艸草荳蔔虫蟲裏谷豆里闘面鬥鹵麪黑黒；「东西」沒有變成「東西」<br>
+【目前發布的】沒有動，還是上一版<br>
+【commit】641206f → 641206f：上游這份字型有問題，已記下，之後同一份直接跳過<br>
+【原因】2026.12.31 13:06 發現：字型檢查沒過 TRY_Regular.ttf：少了 199 個字：­ʰ‧☰ㄮㄯ一乙亀二人兀入八凵刀力匕匚十又口囗土士夕大女子寸小尢屮山工己巳巾廾弋…等 199 個；不同的字畫成一樣：丝么几卜卤厂尸屍干幹幺幾广廠廣斗欠穀糸缶缺罐艸草荳蔔虫蟲裏谷豆里闘面鬥鹵麪黑黒；「东西」沒有變成「東西」<br>
+【目前發布的】沒有動，還是上一版<br>
+【執行紀錄】https://github.com/bgtsai/TC-JetBrainsMapleMono/actions/runs/52905883309]]></description><pubDate>Thu, 31 Dec 2026 05:06:55 +0000</pubDate><guid isPermaLink="false">tc-jbmm-52905883309-1</guid></item>
 <item><title>🔴 03:59 2026.12.31｜轉換失敗</title><description><![CDATA[【摘要】有項目未完成，下次執行會接續處理缺少的部分<br>
 【commit】641206f → 641206f<br>
 【完成】0/16<br>
@@ -88,8 +96,4 @@
 【commit】8b71698 → 3d0f682（16/16 已發布）]]></description><pubDate>Wed, 16 Dec 2026 06:28:37 +0000</pubDate><guid isPermaLink="false">tc-jbmm-49733532890-1</guid></item>
 <item><title>🔵 18:29 2026.12.15｜已轉換發布</title><description><![CDATA[【摘要】上游有新版，已轉換完成並發布<br>
 【commit】de63788 → 8b71698（16/16 已發布）]]></description><pubDate>Tue, 15 Dec 2026 10:39:17 +0000</pubDate><guid isPermaLink="false">tc-jbmm-49519003195-1</guid></item>
-<item><title>🟢 12:04 2026.12.14｜上游無更新</title><description><![CDATA[【摘要】上游字型沒有更新<br>
-【release】上游沒有新 release<br>
-【commit】上游有新 commit（3255324），但只是 README 的執行時間，字型檔沒變（最後更新 2026.12.13 05:23），不轉換<br>
-【目前版本】release 1.2304.79／commit de63788]]></description><pubDate>Mon, 14 Dec 2026 04:04:57 +0000</pubDate><guid isPermaLink="false">tc-jbmm-49209710834-1</guid></item>
 </channel></rss>
